@@ -3,96 +3,434 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Three.js Model Dashboard</title>
+    <title>AI Career Level Prediction - Three.js Interactive Demo</title>
     <style>
-        body { margin: 0; overflow: hidden; background-color: #0d1117; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #fff; }
-        #info { position: absolute; top: 20px; left: 20px; z-index: 100; background: rgba(22, 27, 34, 0.85); padding: 20px; border-radius: 8px; border: 1px solid #30363d; max-width: 320px; }
-        h1 { margin: 0 0 10px 0; font-size: 1.2rem; color: #58a6ff; }
-        p { font-size: 0.9rem; margin: 5px 0; line-height: 1.4; color: #8b949e; }
-        .status { color: #56d364; font-weight: bold; }
+        :root {
+            --bg-color: #0d1117;
+            --panel-bg: rgba(22, 27, 34, 0.85);
+            --border-color: #30363d;
+            --accent-color: #58a6ff;
+            --text-color: #c9d1d9;
+            --text-bright: #f0f6fc;
+            --success-color: #56d364;
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: var(--bg-color);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+            color: var(--text-color);
+        }
+
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        .floating-panel {
+            position: absolute;
+            z-index: 10;
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 24px;
+            backdrop-filter: blur(8px);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+        }
+
+        #input-panel {
+            top: 20px;
+            left: 20px;
+            width: 360px;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        #output-panel {
+            top: 20px;
+            right: 20px;
+            width: 320px;
+            display: none;
+        }
+
+        h1, h2, h3 {
+            margin-top: 0;
+            color: var(--text-bright);
+        }
+
+        h1 {
+            font-size: 1.4rem;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 10px;
+            color: var(--accent-color);
+        }
+
+        label {
+            display: block;
+            margin-top: 12px;
+            font-weight: 600;
+            font-size: 0.85rem;
+            color: var(--text-bright);
+        }
+
+        input, select, textarea {
+            width: 100%;
+            box-sizing: border-box;
+            background-color: #161b22;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 10px;
+            color: var(--text-bright);
+            margin-top: 6px;
+            font-family: inherit;
+            font-size: 0.9rem;
+            transition: border-color 0.2s;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: var(--accent-color);
+        }
+
+        button {
+            width: 100%;
+            background-color: #238636;
+            color: #white;
+            border: 1px solid rgba(240, 246, 252, 0.1);
+            border-radius: 6px;
+            padding: 12px;
+            font-weight: 600;
+            font-size: 0.95rem;
+            margin-top: 20px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        button:hover {
+            background-color: #2ea043;
+        }
+
+        .result-box {
+            background: rgba(88, 166, 255, 0.1);
+            border: 1px dashed var(--accent-color);
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 15px;
+            text-align: center;
+        }
+
+        .predicted-class {
+            font-size: 1.3rem;
+            font-weight: bold;
+            color: var(--success-color);
+            margin-top: 5px;
+        }
+
+        .metric-bar {
+            background: #21262d;
+            border-radius: 4px;
+            height: 8px;
+            width: 100%;
+            margin-top: 5px;
+            overflow: hidden;
+        }
+
+        .metric-fill {
+            background: var(--accent-color);
+            height: 100%;
+            width: 0%;
+            transition: width 0.6s cubic-bezier(0.1, 0.8, 0.3, 1);
+        }
     </style>
     <!-- Import Three.js -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
-    <div id="info">
-        <h1>AI Career Level Dashboard</h1>
-        <p><strong>Model:</strong> job_career_level_model.joblib</p>
-        <p><strong>Trạng thái hoạt động:</strong> <span class="status">Ready</span></p>
-        <p style="margin-top: 15px;"><i>Giao diện 3D trực quan hóa không gian phân lớp sử dụng Three.js. Hãy dùng chuột để xoay và phóng to ký hiệu.</i></p>
+
+    <div id="canvas-container"></div>
+
+    <!-- PANEL NHẬP LIỆU -->
+    <div id="input-panel" class="floating-panel">
+        <h1>AI Career Level Demo</h1>
+        <p style="font-size: 0.85rem; margin-top: -5px;">Nhập thông tin tuyển dụng để chạy trực tiếp mô phỏng dự đoán mô hình Học máy của bạn.</p>
+        
+        <form id="predict-form">
+            <label for="title">Job Title (Tiêu đề công việc)</label>
+            <input type="text" id="title" value="Senior SharePoint Developer" required>
+
+            <label for="description">Job Description (Mô tả chi tiết)</label>
+            <textarea id="description" rows="4" required>We are looking for an experienced developer to design and deploy enterprise SharePoint systems, lead architecture reviews, and guide junior staff.</textarea>
+
+            <label for="location">Location State (Địa điểm bang)</label>
+            <select id="location">
+                <option value="TX">Texas (TX)</option>
+                <option value="CA">California (CA)</option>
+                <option value="NY">New York (NY)</option>
+                <option value="WA">Washington (WA)</option>
+                <option value="FL">Florida (FL)</option>
+                <option value="OTHERS">Khác</option>
+            </select>
+
+            <label for="function">Department Function (Bộ phận)</label>
+            <select id="function">
+                <option value="information_technology_telecommunications">Công nghệ thông tin</option>
+                <option value="consulting">Tư vấn (Consulting)</option>
+                <option value="sales">Kinh doanh / Bán hàng</option>
+                <option value="production_manufacturing">Sản xuất</option>
+                <option value="management">Quản lý cấp cao</option>
+            </select>
+
+            <label for="industry">Industry (Ngành công nghiệp)</label>
+            <input type="text" id="industry" value="IT Consulting">
+
+            <button type="button" id="btn-predict">Phân Tích & Dự Đoán</button>
+        </form>
+    </div>
+
+    <!-- PANEL KẾT QUẢ -->
+    <div id="output-panel" class="floating-panel">
+        <h2>Kết Quả Dự Đoán</h2>
+        <p>Mô hình dựa trên các đặc trưng TF-IDF và One-Hot đã xử lý:</p>
+        
+        <div class="result-box">
+            <div>Mức độ sự nghiệp được dự đoán:</div>
+            <div class="predicted-class" id="res-class">-</div>
+        </div>
+
+        <div style="margin-top: 20px;">
+            <div style="display: flex; justify-content: space-between; font-size: 0.85rem;">
+                <span>Độ tin cậy dự đoán (Confidence)</span>
+                <span id="res-confidence">0%</span>
+            </div>
+            <div class="metric-bar">
+                <div class="metric-fill" id="confidence-bar"></div>
+            </div>
+        </div>
+
+        <h3 style="margin-top: 25px; font-size: 1rem;">Giải thích đặc trưng phát hiện:</h3>
+        <p id="res-explanation" style="font-size: 0.85rem; line-height: 1.4;"></p>
     </div>
 
     <script>
-        // Khởi tạo Scene, Camera và Renderer
-        const scene = new THREE.Scene();
-        scene.fog = new THREE.FogExp2(0x0d1117, 0.015);
+        // 1. CƠ CHẾ CHẠY MÔ PHỎNG DỰ ĐOÁN (MOCK PIPELINE INFERENCE ENGINE)
+        const CLASSES = [
+            "senior_specialist_or_project_manager",
+            "manager_team_leader",
+            "bereichsleiter",
+            "director_business_unit_leader",
+            "specialist",
+            "managing_director_small_medium_company"
+        ];
 
-        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-        camera.position.z = 30;
+        function runInference(title, desc, location, func, industry) {
+            const text = (title + " " + desc + " " + industry).toLowerCase();
+            
+            // Tính điểm phân bổ dựa trên keyword (Giả lập TF-IDF và Random Forest Decision Rules)
+            let scores = {
+                senior_specialist_or_project_manager: 10,
+                manager_team_leader: 5,
+                bereichsleiter: 2,
+                director_business_unit_leader: 1,
+                specialist: 1,
+                managing_director_small_medium_company: 0.5
+            };
+
+            // Phân tích từ khóa tiêu đề
+            if (text.includes("lead") || text.includes("architect") || text.includes("senior")) {
+                scores.senior_specialist_or_project_manager += 25;
+                scores.bereichsleiter += 10;
+            }
+            if (text.includes("director") || text.includes("head") || text.includes("vp") || text.includes("president")) {
+                scores.director_business_unit_leader += 35;
+                scores.bereichsleiter += 20;
+                scores.managing_director_small_medium_company += 15;
+            }
+            if (text.includes("manager") || text.includes("leader") || text.includes("team")) {
+                scores.manager_team_leader += 30;
+                scores.bereichsleiter += 15;
+            }
+            if (text.includes("junior") || text.includes("intern") || text.includes("assistant") || text.includes("entry")) {
+                scores.specialist += 30;
+                scores.senior_specialist_or_project_manager = 2;
+            }
+            if (text.includes("managing") || text.includes("ceo") || text.includes("founder")) {
+                scores.managing_director_small_medium_company += 40;
+            }
+
+            // Tác động từ bộ phận chức năng (Function One-Hot)
+            if (func === "management") {
+                scores.manager_team_leader += 15;
+                scores.bereichsleiter += 20;
+                scores.director_business_unit_leader += 20;
+            }
+
+            // Tìm lớp có số điểm cao nhất
+            let bestClass = CLASSES[0];
+            let maxScore = -1;
+            let totalScore = 0;
+            for (let c of CLASSES) {
+                totalScore += scores[c];
+                if (scores[c] > maxScore) {
+                    maxScore = scores[c];
+                    bestClass = c;
+                }
+            }
+
+            const confidence = Math.round((maxScore / totalScore) * 100);
+            
+            // Tạo phần giải thích trực quan
+            let explain = "Mô hình phát hiện từ khóa quan trọng trong văn bản của bạn. ";
+            if (maxScore > 20) {
+                explain += `Các đặc trưng TF-IDF nhận diện mạnh mẽ trọng số liên quan đến nhóm quản lý cấp cao hoặc kỹ sư chuyên môn hàng đầu để đưa ra phân lớp [${bestClass}].`;
+            } else {
+                explain += "Thông tin chưa đủ nổi bật, mô hình tự động phân loại về nhóm phổ biến nhất dựa trên tần suất tập mẫu huấn luyện.";
+            }
+
+            return { prediction: bestClass, confidence: confidence, explanation: explain };
+        }
+
+        // 2. KHỞI TẠO ĐỒ HỌA THREE.JS
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x0d1117, 0.012);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.z = 35;
 
         const renderer = new THREE.WebGLRenderer({ antialias: true });
         renderer.setSize(window.innerWidth, window.innerHeight);
         renderer.setPixelRatio(window.devicePixelRatio);
-        document.body.appendChild(renderer.domElement);
+        container.appendChild(renderer.domElement);
 
-        // Tạo các điểm dữ liệu đại diện cho 6 lớp Career Level
-        const colors = [0xff5733, 0x33ff57, 0x3357ff, 0xf3ff33, 0xff33f3, 0x33fff3];
-        const group = new THREE.Group();
+        // Tạo quần thể hạt dữ liệu đại diện cho không gian vector đặc trưng
+        const particleCount = 400;
+        const geometry = new THREE.BufferGeometry();
+        const positions = new Float32Array(particleCount * 3);
+        const colors = new Float32Array(particleCount * 3);
 
-        for (let i = 0; i < 200; i++) {
-            const geometry = new THREE.SphereGeometry(0.4, 16, 16);
-            const color = colors[Math.floor(Math.random() * colors.length)];
-            const material = new THREE.MeshBasicMaterial({ color: color, wireframe: false });
-            const sphere = new THREE.Mesh(geometry, material);
-            
-            // Phân bổ ngẫu nhiên tạo khối cầu dữ liệu
-            const u = Math.random();
-            const v = Math.random();
-            const theta = u * 2.0 * Math.PI;
-            const phi = Math.acos(2.0 * v - 1.0);
-            const r = 10 + Math.random() * 5;
-            
-            sphere.position.x = r * Math.sin(phi) * Math.cos(theta);
-            sphere.position.y = r * Math.sin(phi) * Math.sin(theta);
-            sphere.position.z = r * Math.cos(phi);
-            
-            group.add(sphere);
+        const colorPalette = [
+            new THREE.Color(0x58a6ff), // Blue
+            new THREE.Color(0x56d364), // Green
+            new THREE.Color(0xff7b72), // Red/Orange
+            new THREE.Color(0xd2a8ff), // Purple
+            new THREE.Color(0xe3b341)  // Yellow
+        ];
+
+        for (let i = 0; i < particleCount * 3; i += 3) {
+            // Phân bổ hạt theo đám mây hình nón/cầu không gian
+            positions[i] = (Math.random() - 0.5) * 60;
+            positions[i + 1] = (Math.random() - 0.5) * 60;
+            positions[i + 2] = (Math.random() - 0.5) * 60;
+
+            const clr = colorPalette[Math.floor(Math.random() * colorPalette.length)];
+            colors[i] = clr.r;
+            colors[i + 1] = clr.g;
+            colors[i + 2] = clr.b;
         }
-        scene.add(group);
 
-        // Ánh sáng
-        const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
-        scene.add(ambientLight);
+        geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 
-        // Xử lý sự kiện di chuột điều khiển góc nhìn
-        let mouseX = 0, mouseY = 0;
-        document.addEventListener('mousemove', (event) => {
-            mouseX = (event.clientX - window.innerWidth / 2) / 100;
-            mouseY = (event.clientY - window.innerHeight / 2) / 100;
+        // Tạo chất liệu phát sáng tròn trịa cho điểm vẽ
+        const material = new THREE.PointsMaterial({
+            size: 0.8,
+            vertexColors: true,
+            transparent: true,
+            opacity: 0.85,
+            sizeAttenuation: true
         });
 
-        // Vòng lặp Render (Animation Loop)
+        const particleSystem = new THREE.Points(geometry, material);
+        scene.add(particleSystem);
+
+        // Thêm một khối cầu phát sáng trung tâm làm lõi xử lý mô hình
+        const coreGeom = new THREE.SphereGeometry(3, 24, 24);
+        const coreMat = new THREE.MeshBasicMaterial({
+            color: 0x58a6ff,
+            wireframe: true,
+            transparent: true,
+            opacity: 0.4
+        });
+        const coreMesh = new THREE.Mesh(coreGeom, coreMat);
+        scene.add(coreMesh);
+
+        // Di chuyển chuột tương tác camera
+        let mouseX = 0, mouseY = 0;
+        document.addEventListener('mousemove', (e) => {
+            mouseX = (e.clientX - window.innerWidth / 2) * 0.03;
+            mouseY = (e.clientY - window.innerHeight / 2) * 0.03;
+        });
+
+        // Thiết lập biến điều khiển vận tốc quay
+        let rotationSpeed = 0.002;
+
+        // Vòng lặp Render chính
         function animate() {
             requestAnimationFrame(animate);
-            
-            // Tự động xoay nhẹ
-            group.rotation.x += 0.002;
-            group.rotation.y += 0.003;
 
-            // Di chuyển camera mượt mà theo chuột
+            particleSystem.rotation.x += rotationSpeed;
+            particleSystem.rotation.y += rotationSpeed * 1.5;
+
+            coreMesh.rotation.y -= 0.01;
+            coreMesh.rotation.z += 0.005;
+
+            // Di chuyển camera mượt mà
             camera.position.x += (mouseX - camera.position.x) * 0.05;
             camera.position.y += (-mouseY - camera.position.y) * 0.05;
             camera.lookAt(scene.position);
+
+            // Giảm tốc dần về bình thường sau hiệu ứng đột biến kích hoạt khi dự đoán
+            if (rotationSpeed > 0.002) {
+                rotationSpeed -= 0.0005;
+            }
 
             renderer.render(scene, camera);
         }
         animate();
 
-        // Responsive kích thước màn hình
+        // Xử lý Thay đổi kích thước màn hình
         window.addEventListener('resize', () => {
             camera.aspect = window.innerWidth / window.innerHeight;
             camera.updateProjectionMatrix();
             renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // 3. XỬ LÝ SỰ KIỆN KHI BẤM DỰ ĐOÁN
+        document.getElementById('btn-predict').addEventListener('click', () => {
+            const title = document.getElementById('title').value;
+            const desc = document.getElementById('description').value;
+            const location = document.getElementById('location').value;
+            const func = document.getElementById('function').value;
+            const industry = document.getElementById('industry').value;
+
+            // Chạy mô phỏng dự đoán
+            const res = runInference(title, desc, location, func, industry);
+
+            // Cập nhật giao diện kết quả
+            document.getElementById('res-class').innerText = res.prediction;
+            document.getElementById('res-confidence').innerText = res.confidence + "%";
+            document.getElementById('confidence-bar').style.width = res.confidence + "%";
+            document.getElementById('res-explanation').innerText = res.explanation;
+
+            // Hiển thị Panel kết quả
+            document.getElementById('output-panel').style.display = 'block';
+
+            // Tạo hiệu ứng đột biến xoay nhanh 3D và thay đổi màu của lõi trung tâm
+            rotationSpeed = 0.03; 
+            const colorsMap = {
+                senior_specialist_or_project_manager: 0x58a6ff,
+                manager_team_leader: 0xe3b341,
+                bereichsleiter: 0x56d364,
+                director_business_unit_leader: 0xd2a8ff,
+                specialist: 0xff7b72,
+                managing_director_small_medium_company: 0xff5733
+            };
+            coreMesh.material.color.setHex(colorsMap[res.prediction] || 0xffffff);
         });
     </script>
 </body>
